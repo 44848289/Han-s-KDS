@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kitchen Display System</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background: #111; color: #fff; box-sizing: border-box; }
+        .tab-btn { background: #333; color: white; border: none; padding: 15px 30px; font-size: 18px; cursor: pointer; border-radius: 8px 8px 0 0; }
+        .tab-btn.active { background: #222; }
+        .container { background: #222; padding: 20px; border-radius: 0 8px 8px 8px; margin-bottom: 20px; }
+        .hidden { display: none; }
+        input { padding: 12px; font-size: 16px; border-radius: 4px; border: none; background: #333; color: white; margin-bottom: 15px; width: 100%; box-sizing: border-box; }
+        button.action-btn { background: #3498db; color: white; border: none; padding: 15px; font-size: 18px; border-radius: 4px; cursor: pointer; width: 100%; font-weight: bold; }
+        
+        .dish-card { background: #333; border-left: 8px solid #e74c3c; padding: 20px; margin-bottom: 15px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+        .dish-info { font-size: 28px; font-weight: bold; }
+        .sub-option { font-size: 20px; color: #f39c12; margin-top: 5px; }
+        .done-btn { background: #27ae60; color: white; border: none; padding: 15px 30px; font-size: 20px; border-radius: 8px; cursor: pointer; }
+        
+        .menu-item { background: #333; padding: 15px; margin-bottom: 10px; border-radius: 4px; }
+        .menu-header { font-size: 22px; font-weight: bold; margin-bottom: 10px; }
+        .sub-btn { background: #34495e; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 4px; cursor: pointer; margin-right: 10px; margin-bottom: 10px; }
+        .sub-btn:hover { background: #2c3e50; }
+    </style>
+</head>
+<body>
+
+    <div>
+        <button class="tab-btn active" onclick="switchTab('board')">Kitchen Display</button>
+        <button class="tab-btn" onclick="switchTab('settings')">Settings</button>
+    </div>
+
+    <!-- Display Board Tab -->
+    <div id="board-tab" class="container">
+        <div id="quick-add" style="margin-bottom: 20px;"></div>
+        <div id="order-list">Loading orders...</div>
+    </div>
+
+    <!-- Settings Tab -->
+    <div id="settings-tab" class="container hidden">
+        <h2>Add/Configure Dishes</h2>
+        <input type="text" id="dishName" placeholder="Dish Name (e.g. Fried Rice)">
+        <input type="text" id="options" placeholder="Sub-options (comma separated, e.g. Chicken, Pork, Beef, Shrimp)">
+        <button class="action-btn" onclick="addDishToMenu()">Save Dish</button>
+        <h3>Current Menu</h3>
+        <ul id="menu-list"></ul>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyB0EUL4ZV9nP7tPeBoAHlFGE9PZwG",
+            authDomain: "han-kds.firebaseapp.com",
+            databaseURL: "https://han-kds-default-rtdb.firebaseio.com",
+            projectId: "han-kds",
+            storageBucket: "han-kds.appspot.com",
+            messagingSenderId: "20910355789",
+            appId: "1:20910355789:web:454332bec3757a885f04"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.container').forEach(c => c.classList.add('hidden'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tab + '-tab').classList.remove('hidden');
+        }
+
+        function addDishToMenu() {
+            const name = document.getElementById('dishName').value;
+            const optionsInput = document.getElementById('options').value;
+            
+            if (!name.trim()) return;
+
+            const subs = optionsInput.split(',')
+                                     .map(s => s.trim())
+                                     .filter(s => s.length > 0);
+
+            database.ref('menu').push({
+                name: name.trim(),
+                subs: subs.length > 0 ? subs : ["Standard"]
+            });
+
+            document.getElementById('dishName').value = '';
+            document.getElementById('options').value = '';
+        }
+
+        function addOrder(name, sub) {
+            database.ref('orders').push({
+                name: name,
+                sub: sub,
+                timestamp: Date.now()
+            });
+        }
+
+        function removeOrder(id) {
+            database.ref('orders/' + id).remove();
+        }
+
+        database.ref('menu').on('value', (snapshot) => {
+            const menu = snapshot.val();
+            const menuList = document.getElementById('menu-list');
+            const quickAddContainer = document.getElementById('quick-add');
+            
+            if (!menu) {
+                if (menuList) menuList.innerHTML = '<li>No dishes configured yet.</li>';
+                if (quickAddContainer) quickAddContainer.innerHTML = '<h3>No menu items configured.</h3>';
+                return;
+            }
+
+            let menuListHtml = '';
+            let quickAddHtml = '<h3>Quick Add to Kitchen</h3>';
+
+            Object.keys(menu).forEach(key => {
+                const item = menu[key];
+                const subOptionsList = item.subs ? item.subs.join(', ') : 'Standard';
+                
+                menuListHtml += `<li><strong>${item.name}</strong> (${subOptionsList})</li>`;
+
+                quickAddHtml += `
+                    <div class="menu-item">
+                        <div class="menu-header">${item.name}</div>
+                        <div>
+                `;
+
+                if (item.subs && item.subs.length > 0) {
+                    item.subs.forEach(sub => {
+                        quickAddHtml += `<button class="sub-btn" onclick="addOrder('${item.name}', '${sub}')">${sub}</button>`;
+                    });
+                } else {
+                    quickAddHtml += `<button class="sub-btn" onclick="addOrder('${item.name}', 'Standard')">Add</button>`;
+                }
+
+                quickAddHtml += `</div></div>`;
+            });
+
+            if (menuList) menuList.innerHTML = menuListHtml;
+            if (quickAddContainer) quickAddContainer.innerHTML = quickAddHtml;
+        });
+
+        database.ref('orders').on('value', (snapshot) => {
+            const orders = snapshot.val();
+            const orderList = document.getElementById('order-list');
+            
+            if (!orders) {
+                orderList.innerHTML = '<p style="color:#777; font-size:24px;">No active orders.</p>';
+                return;
+            }
+
+            const ordersArray = Object.keys(orders).map(key => ({
+                id: key,
+                ...orders[key]
+            })).sort((a, b) => a.timestamp - b.timestamp);
+
+            orderList.innerHTML = ordersArray.map(o => `
+                <div class="dish-card">
+                    <div class="dish-info">
+                        <div>${o.name}</div>
+                        <div class="sub-option">${o.sub !== 'Standard' ? 'Option: ' + o.sub : ''}</div>
+                    </div>
+                    <button class="done-btn" onclick="removeOrder('${o.id}')">Done</button>
+                </div>
+            `).join('');
+        });
+    </script>
+</body>
+</html>
