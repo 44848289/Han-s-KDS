@@ -21,8 +21,11 @@
         .sub-option { font-size: 20px; color: #f39c12; margin-top: 5px; }
         .done-btn { background: #27ae60; color: white; border: none; padding: 15px 30px; font-size: 20px; border-radius: 8px; cursor: pointer; }
         
-        .menu-item { background: #333; padding: 15px; margin-bottom: 10px; border-radius: 4px; }
-        .menu-header { font-size: 22px; font-weight: bold; margin-bottom: 10px; }
+        .menu-item { background: #333; padding: 15px; margin-bottom: 10px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+        .menu-header { font-size: 22px; font-weight: bold; }
+        .delete-btn { background: #e74c3c; color: white; border: none; padding: 8px 15px; font-size: 14px; border-radius: 4px; cursor: pointer; margin-left: 15px; }
+        .delete-btn:hover { background: #c0392b; }
+        
         .sub-btn { background: #34495e; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 4px; cursor: pointer; margin-right: 10px; margin-bottom: 10px; }
         .sub-btn:hover { background: #2c3e50; }
     </style>
@@ -47,19 +50,20 @@
         <input type="text" id="options" placeholder="Sub-options (comma separated, e.g. Chicken, Pork, Beef, Shrimp)">
         <button class="action-btn" onclick="addDishToMenu()">Save Dish</button>
         <h3>Current Menu</h3>
-        <ul id="menu-list"></ul>
+        <ul id="menu-list" style="padding-left: 20px;"></ul>
     </div>
 
     <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyBOEueL4zvGVFN7pTpe8OAzHMlfGE9pZWg",
-  authDomain: "han-s-kds.firebaseapp.com",
-  projectId: "han-s-kds",
-  storageBucket: "han-s-kds.firebasestorage.app",
-  messagingSenderId: "206910355789",
-  appId: "1:206910355789:web:454332be0c3757ba085f04"
-};
+        const firebaseConfig = {
+            apiKey: "AIzaSyBOEueL4zvGVFN7pTpe8OAzHMlfGE9pZWg",
+            authDomain: "han-s-kds.firebaseapp.com",
+            projectId: "han-s-kds",
+            storageBucket: "han-s-kds.firebasestorage.app",
+            messagingSenderId: "206910355789",
+            appId: "1:206910355789:web:454332be0c3757ba085f04"
+        };
 
+        // Initialize Firebase
         firebase.initializeApp(firebaseConfig);
         const database = firebase.database();
 
@@ -102,6 +106,11 @@ const firebaseConfig = {
             database.ref('orders/' + id).remove();
         }
 
+        function removeMenuItem(key) {
+            database.ref('menu/' + key).remove();
+        }
+
+        // Listen for Menu updates
         database.ref('menu').on('value', (snapshot) => {
             const menu = snapshot.val();
             const menuList = document.getElementById('menu-list');
@@ -120,7 +129,12 @@ const firebaseConfig = {
                 const item = menu[key];
                 const subOptionsList = item.subs ? item.subs.join(', ') : 'Standard';
                 
-                menuListHtml += `<li><strong>${item.name}</strong> (${subOptionsList})</li>`;
+                menuListHtml += `
+                    <li style="margin-bottom: 8px;">
+                        <strong>${item.name}</strong> (${subOptionsList})
+                        <button class="delete-btn" onclick="removeMenuItem('${key}')">Delete</button>
+                    </li>
+                `;
 
                 quickAddHtml += `
                     <div class="menu-item">
@@ -143,6 +157,7 @@ const firebaseConfig = {
             if (quickAddContainer) quickAddContainer.innerHTML = quickAddHtml;
         });
 
+        // Listen for Active Orders updates
         database.ref('orders').on('value', (snapshot) => {
             const orders = snapshot.val();
             const orderList = document.getElementById('order-list');
